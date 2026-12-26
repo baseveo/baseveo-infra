@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Upgrades a disposable install of a previous release to this checkout, with the real Auth,
-# Gateway, Rest, Realtime and Storage and the real CLI of both versions, then restores both
+# Gateway, Rest, Realtime, Storage and Meta and the real CLI of both versions, then restores both
 # backups on fresh installs. Run only against a local Docker engine, with the sibling
 # baseveo-* checkouts holding the previous release's tag. Only the gateway and Postgres publish
 # random loopback ports.
 #
-#   bash compose/check-upgrade.sh <postgres image> <previous release tag, such as v0.11.1>
+#   bash compose/check-upgrade.sh <postgres image> <previous release tag, such as v0.14.0>
 set -euo pipefail
 cd "$(dirname "$0")"
 here=$PWD
@@ -39,7 +39,7 @@ done
 git -C .. archive "$previous" compose | tar -x -C "$fixture/previous"
 cp backup.sh restore.sh volumes.sh docker-compose.yml "$fixture/current/compose/"
 cp -R postgres "$fixture/current/compose/"
-for service in auth gateway storage rest realtime cli; do
+for service in auth gateway storage rest realtime meta cli; do
   checkout=$here/../../baseveo-$service
   binary=$service
   [[ $service == cli ]] && binary=baseveo
@@ -54,7 +54,7 @@ done
 for version in previous current; do
   cat > "$fixture/$version/build/Dockerfile" <<'DOCKER'
 FROM scratch
-COPY auth gateway storage rest realtime /
+COPY auth gateway storage rest realtime meta /
 COPY --chown=65532:65532 data /data/
 USER 65532:65532
 DOCKER
@@ -111,6 +111,10 @@ $users
     build: !reset null
     image: upgrade-$version-$identifier
     entrypoint: /storage
+  meta:
+    build: !reset null
+    image: upgrade-$version-$identifier
+    entrypoint: /meta
 YAML
 done
 python3 "$here/check-upgrade.py" "$fixture" "$identifier" "$previous"
