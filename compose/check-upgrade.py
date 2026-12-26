@@ -95,13 +95,14 @@ def request(path, body=None, *, status=200, token=None, admin=False):
 def start(version, project):
     global port
     compose(version, project, "up", "--pull", "never", "--no-build", "--detach", "--wait",
-            "postgres", "auth", "rest", "realtime", "storage", "gateway")
+            "postgres", "auth", "rest", "realtime", "storage", "meta", "gateway")
     port = int(compose(version, project, "port", "gateway", "8000").split(":")[-1])
     deadline = time.monotonic() + 30
     while True:
         try:
             for service in ("auth", "rest", "realtime", "storage"):
                 request(f"/{service}/v1/healthz")
+            request("/meta/v1/healthz", admin=True)
             request("/storage/v1/bucket", admin=True)
             return
         except (OSError, RuntimeError, http.client.HTTPException):
@@ -192,6 +193,19 @@ def check_project(token, *note_ids):
     request("/rest/v1/notes?select=id", status=403)
 
 
+def check_scripts(project, token, *names):
+    """Studio's saved scripts, which meta keeps in a schema that it creates when it starts."""
+    saved = request("/meta/v1/studio/scripts", admin=True)["scripts"]
+    contents = {one["name"]: request(f"/meta/v1/studio/scripts/{one['id']}", admin=True)["content"] for one in saved}
+    if contents != {name: "SELECT 'kept'" for name in names}:
+        raise RuntimeError(f"saved scripts differ: {contents}")
+    request("/meta/v1/studio/scripts", status=403)
+    request("/meta/v1/studio/scripts", status=403, token=token)
+    for role in ("anon", "authenticated", "service_role"):
+        if sql("current", project, f"SELECT has_schema_privilege('{role}', 'baseveo_studio', 'USAGE')") != "f":
+            raise RuntimeError(f"{role} reaches the schema of the saved scripts")
+
+
 def sign_in():
     session = request("/auth/v1/token?grant_type=password", credentials)
     return second_factor(session, factor)
@@ -221,6 +235,11 @@ contents = secrets.token_bytes(256 * 1024)
 request(object_path, contents, status=201, token=token)
 request("/rest/v1/notes", {"id": 1, "title": "kept"}, status=201, token=token)
 check_project(token, 1, "1")
+older_meta = sql("previous", existing, "SELECT to_regclass('baseveo_studio.scripts') IS NULL") == "t"
+if older_meta:
+    print("The previous release saves no script", flush=True)
+else:
+    request("/meta/v1/studio/scripts", {"name": "before", "content": "SELECT 'kept'"}, status=201, admin=True)
 script("previous", existing, "backup.sh", fixture / "old-archive")
 print("Previous release in use and backed up", flush=True)
 
@@ -228,12 +247,16 @@ print("Previous release in use and backed up", flush=True)
 compose("previous", existing, "down")
 start("current", existing)
 check_protected("current", existing)
-check_project(sign_in(), "1")
+token = sign_in()
+check_project(token, "1")
+old_scripts = [] if older_meta else ["before"]
+check_scripts(existing, token, *old_scripts)
+request("/meta/v1/studio/scripts", {"name": "after", "content": "SELECT 'kept'"}, status=201, admin=True)
 if sql("current", existing, "SELECT count(*) FROM pg_publication_tables "
                             "WHERE pubname = 'baseveo_realtime' AND tablename = 'notes'") != "1":
     raise RuntimeError("published table lost")
 before = internal_state("current", existing)
-print("Upgraded in place: owners, guard, files, notes, account and second factor verified", flush=True)
+print("Upgraded in place: owners, guard, files, notes, scripts, account and second factor verified", flush=True)
 
 # 3. Both CLIs against the upgraded server.
 (migrations / "20261202100000_more.sql").write_text("""
@@ -259,13 +282,15 @@ print("Both CLIs left the internal objects unchanged", flush=True)
 # 4. A backup of the upgraded server, and the previous release's backup, on fresh installs.
 script("current", existing, "backup.sh", fixture / "new-archive")
 compose("current", existing, "down")
-for project, archive in ((restored, "new-archive"), (old_backup, "old-archive")):
+for project, archive, scripts in ((restored, "new-archive", [*old_scripts, "after"]), (old_backup, "old-archive", old_scripts)):
     script("current", project, "restore.sh", fixture / archive)
     start("current", project)
     check_protected("current", project)
-    check_project(sign_in(), "1")
+    token = sign_in()
+    check_project(token, "1")
+    check_scripts(project, token, *scripts)
     if internal_state("current", project) != before:
         raise RuntimeError(f"internal objects differ after restoring {archive}")
     compose("current", project, "down")
-    print(f"Restored {archive} on a fresh install: protected, files, notes, account and second factor verified",
+    print(f"Restored {archive} on a fresh install: protected, files, notes, scripts, account and second factor verified",
           flush=True)

@@ -340,13 +340,13 @@ env -i HOME="$HOME" PATH="$PATH" bash compose/check-live.sh baseveo-postgres:lat
 
 This compiles vendored sources offline, generates disposable keys, binds only the gateway to a random loopback port and uses separate source, control and restore projects. It exercises active uploads, interrupted dumps and copies, restart failures, policies, sign-in and TOTP. Record the source revisions, image digest and results for each release rehearsal. Repeat on the actual candidate and a fresh host before release.
 
-For the upgrade from the previous release, the Rest, Realtime and CLI checkouts must also be present and hold its tag:
+For the upgrade from the previous release, the Rest, Realtime, Meta and CLI checkouts must also be present and hold its tag:
 
 ```bash
-env -i HOME="$HOME" PATH="$PATH" bash compose/check-upgrade.sh baseveo-postgres:latest v0.11.1
+env -i HOME="$HOME" PATH="$PATH" bash compose/check-upgrade.sh baseveo-postgres:latest v0.14.0
 ```
 
-This runs the previous release with its own services and CLI, applies a project migration with policies on `storage.objects` and `realtime.messages`, backs it up, then upgrades it in place as described above. It checks the owners and the guard, the files, rows, account and second factor, that the previous CLI changes no internal object (up to v0.10, it is refused), that the current CLI refuses a superuser and `baseveo_platform` and applies as `baseveo_api` without changing internal objects, and restores both backups on fresh installs.
+This runs the previous release with its own services and CLI, applies a project migration with policies on `storage.objects` and `realtime.messages`, backs it up, then upgrades it in place as described above. It checks the owners and the guard, the files, rows, saved scripts, account and second factor, that the previous CLI changes no internal object (up to v0.10, it is refused), that the current CLI refuses a superuser and `baseveo_platform` and applies as `baseveo_api` without changing internal objects, and restores both backups on fresh installs.
 
 ## Checking the configuration
 
