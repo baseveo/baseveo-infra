@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the actual vendored services offline. Only the gateway publishes a random loopback port.
+# Builds the actual services of the sibling checkouts. Only the gateway publishes a random loopback port.
 set -euo pipefail
 cd "$(dirname "$0")"
 here=$PWD
@@ -31,7 +31,7 @@ cp -R postgres "$fixture/"
 cat .env.example ci.env > "$fixture/.env"
 mkdir -p "$fixture/build/data"
 for service in auth gateway storage; do
-  (cd "../../baseveo-$service" && CGO_ENABLED=0 GOPROXY=off go build -mod=vendor -trimpath \
+  (cd "../../baseveo-$service" && CGO_ENABLED=0 go build -trimpath \
     -o "$fixture/build/$service" "./cmd/$service")
 done
 cd "$fixture"
