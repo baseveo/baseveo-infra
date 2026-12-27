@@ -311,6 +311,16 @@ curl -s localhost:8000/storage/v1/object/logos/logo.svg -H "apikey: $SERVICE_ROL
 curl -s localhost:8000/storage/v1/public/logos/logo.svg   # no key: public bucket
 ```
 
+## Audit log
+
+Auth keeps the sign-ins, the recoveries, the changes to accounts and the administration operations, for 180 days unless `AUDIT_RETENTION` says otherwise. Only a command in its container reads them:
+
+```bash
+docker compose -f compose/docker-compose.yml exec -T auth /auth audit export --format csv > audit.csv
+```
+
+The events, their fields and how to keep a copy out of the server's reach are in "Audit log" of the README of `baseveo-auth`.
+
 ## Stopping
 
 ```bash

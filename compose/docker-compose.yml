@@ -163,6 +163,7 @@ services:
       SIGNUP_ENABLED: ${SIGNUP_ENABLED:-true}
       # true opens POST /auth/v1/anonymous; needs SIGNUP_ENABLED=true.
       ANONYMOUS_SIGN_IN_ENABLED: ${ANONYMOUS_SIGN_IN_ENABLED:-false}
+      AUDIT_RETENTION: ${AUDIT_RETENTION:-}
       # turnstile or hcaptcha: sign-up, password sign-in and the routes that send emails then
       # need a CAPTCHA. Empty: none.
       CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER:-}
