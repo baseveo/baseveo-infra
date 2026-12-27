@@ -73,7 +73,7 @@ To change keys without signing anyone out: put the new key in `JWT_SIGNING_KEY`,
 docker compose -f compose/docker-compose.yml up --build -d
 ```
 
-The gateway is published on http://127.0.0.1:8000 and Studio on http://127.0.0.1:3000, on the loopback only, since Docker's port rules bypass the host's firewall; to reach the stack from other machines, use the production overlay, which puts Caddy and TLS in front of the gateway. Studio's port matters most: Studio's server holds the `SERVICE_ROLE_KEY` and calls the gateway with it, without asking for a password. The other services can only be reached on the Compose network. On top of that, each one only accepts requests that carry its own secret, which only the gateway shares with it.
+The gateway is published on http://127.0.0.1:8000 and Studio on http://127.0.0.1:3000, on the loopback only, since Docker's port rules bypass the host's firewall; to reach the stack from other machines, use the production overlay, which puts Caddy and TLS in front of the gateway. Studio's port matters most: Studio's server holds the `SERVICE_ROLE_KEY` and calls the gateway with it, without asking for a password. Studio's home screen shows the API's address, which is `BASEVEO_DOMAIN` with the production overlay, and the `ANON_KEY`, which is public; the connection string stays unconfigured there, since no Postgres port is published for applications. The other services can only be reached on the Compose network. On top of that, each one only accepts requests that carry its own secret, which only the gateway shares with it.
 
 ## Profiles
 

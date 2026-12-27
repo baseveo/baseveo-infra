@@ -61,6 +61,7 @@ services:
       # Studio's API refuses any other host name, so that a domain pointed at this server
       # cannot use it.
       STUDIO_ALLOWED_HOSTS: ${STUDIO_DOMAIN:-}
+      STUDIO_PUBLIC_API_URL: https://${BASEVEO_DOMAIN}
     networks:
       - default
       - dashboard
