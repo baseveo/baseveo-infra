@@ -43,12 +43,12 @@ for service in auth gateway storage rest realtime meta cli; do
   checkout=$here/../../baseveo-$service
   binary=$service
   [[ $service == cli ]] && binary=baseveo
-  (cd "$checkout" && CGO_ENABLED=0 GOPROXY=off go build -mod=vendor -trimpath \
+  (cd "$checkout" && CGO_ENABLED=0 go build -trimpath \
     -o "$fixture/current/build/$binary" "./cmd/$binary")
   source=$fixture/previous/sources/$service
   mkdir -p "$source"
   git -C "$checkout" archive "$previous" | tar -x -C "$source"
-  (cd "$source" && CGO_ENABLED=0 GOPROXY=off go build -mod=vendor -trimpath \
+  (cd "$source" && CGO_ENABLED=0 go build -trimpath \
     -o "$fixture/previous/build/$binary" "./cmd/$binary")
 done
 for version in previous current; do

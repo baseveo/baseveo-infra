@@ -351,7 +351,7 @@ For live qualification, use the matching Gateway, Auth and Storage checkouts alo
 env -i HOME="$HOME" PATH="$PATH" bash compose/check-live.sh baseveo-postgres:latest
 ```
 
-This compiles vendored sources offline, generates disposable keys, binds only the gateway to a random loopback port and uses separate source, control and restore projects. It exercises active uploads, interrupted dumps and copies, restart failures, policies, sign-in and TOTP. Record the source revisions, image digest and results for each release rehearsal. Repeat on the actual candidate and a fresh host before release.
+This compiles the services from their sources, downloading the Go modules that are not in the local cache, generates disposable keys, binds only the gateway to a random loopback port and uses separate source, control and restore projects. It exercises active uploads, interrupted dumps and copies, restart failures, policies, sign-in and TOTP. Record the source revisions, image digest and results for each release rehearsal. Repeat on the actual candidate and a fresh host before release.
 
 For the upgrade from the previous release, the Rest, Realtime, Meta and CLI checkouts must also be present and hold its tag:
 
