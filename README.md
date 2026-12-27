@@ -51,6 +51,8 @@ docker run --rm $(docker build -q ../baseveo-auth) generate-signing-key
 
 `MFA_ENCRYPTION_KEY` encrypts the secrets of TOTP second factors: `openssl rand -base64 32`, or the auth service's `generate-mfa-key`. When empty, the second factor is disabled. Losing it makes every enrolled factor unusable. `ANONYMOUS_SIGN_IN_ENABLED=true` turns on anonymous sign-in.
 
+`CAPTCHA_PROVIDER` (`turnstile` or `hcaptcha`) and `CAPTCHA_SECRET`, the provider's secret key, make sign-up, password sign-in, anonymous sign-in and the routes that send emails require a CAPTCHA. The application must show the provider's widget first, see "CAPTCHA" in the README of `baseveo-auth`; auth must be able to reach the provider over HTTPS, and refuses these requests when it cannot.
+
 To change the MFA key without signing anyone out, follow the auth service's rotation steps: `MFA_ENCRYPTION_KEY` is the key `legacy`, `MFA_ENCRYPTION_KEYS` lists the other keys as `ID:key`, comma separated, and `MFA_ENCRYPTION_KEY_ID` names the one that encrypts. Add the new key with `MFA_ENCRYPTION_KEY_ID=legacy` and restart auth, then set `MFA_ENCRYPTION_KEY_ID` to the new ID and restart it again, then reseal the stored secrets and see what each key still protects:
 
 ```bash
