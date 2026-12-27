@@ -290,6 +290,10 @@ services:
       # here, behind Caddy's basic authentication in production.
       STUDIO_API_URL: http://gateway:8000
       SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?set SERVICE_ROLE_KEY in compose/.env}
+      # What the home screen shows to connect an application: all of it is public. Postgres is not
+      # published here, so there is no address to show for it.
+      STUDIO_PUBLIC_API_URL: http://127.0.0.1:8000
+      ANON_KEY: ${ANON_KEY:?set ANON_KEY in compose/.env}
     ports:
       - "127.0.0.1:3000:8080"
     depends_on:
