@@ -163,6 +163,11 @@ services:
       SIGNUP_ENABLED: ${SIGNUP_ENABLED:-true}
       # true opens POST /auth/v1/anonymous; needs SIGNUP_ENABLED=true.
       ANONYMOUS_SIGN_IN_ENABLED: ${ANONYMOUS_SIGN_IN_ENABLED:-false}
+      # turnstile or hcaptcha: sign-up, password sign-in and the routes that send emails then
+      # need a CAPTCHA. Empty: none.
+      CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER:-}
+      CAPTCHA_SECRET: ${CAPTCHA_SECRET:-}
+      CAPTCHA_TIMEOUT: ${CAPTCHA_TIMEOUT:-}
       # How long the sessions of server-rendered applications last. Empty: auth's defaults.
       SSR_SESSION_INACTIVITY: ${SSR_SESSION_INACTIVITY:-}
       SSR_SESSION_LIFETIME: ${SSR_SESSION_LIFETIME:-}
