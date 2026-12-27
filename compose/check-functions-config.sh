@@ -27,6 +27,10 @@ BASEVEO_VERSION=v1.0.0-beta.1 config -f docker-compose.production.yml -f docker-
     and ([$functions.environment[] | tostring | select(test("service-role|signing|api-password|platform-password|auth-|rest-|storage-|realtime-|meta-"))] == [])
   ' >/dev/null || fail "the service of edge functions does not get what the contract says"
 
+# An operator's own choice, 0 included, reaches the service.
+FUNCTIONS_PROCESSES=2 FUNCTIONS_SPARES=0 config -f docker-compose.functions.yml |
+  jq -e '.services.functions.environment | .FUNCTIONS_PROCESSES == "2" and .FUNCTIONS_SPARES == "0"' >/dev/null || fail "the settings of edge functions do not reach their service"
+
 for missing in FUNCTIONS_DB_PASSWORD FUNCTIONS_SERVICE_SECRET FUNCTIONS_ENCRYPTION_KEYS; do
   if env "$missing=" docker compose --env-file .env.example --env-file ci.env -f docker-compose.yml -f docker-compose.functions.yml config --quiet 2>/dev/null; then
     fail "the overlay resolves without $missing"
