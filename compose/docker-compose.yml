@@ -252,8 +252,19 @@ services:
       # schemas, runs the migrations and the service's own queries.
       DATABASE_URL: postgres://baseveo_authenticator:${AUTHENTICATOR_DB_PASSWORD}@postgres:5432/baseveo?sslmode=disable
       OWNER_DATABASE_URL: postgres://baseveo_platform:${PLATFORM_DB_PASSWORD}@postgres:5432/baseveo?sslmode=disable
+      # With s3, this folder only holds the uploads on their way to the bucket.
       STORAGE_PATH: /data
       MAX_FILE_SIZE: ${MAX_FILE_SIZE:-52428800}
+      # Where the files are kept: the volume below when empty, or an S3 bucket. Only storage gets
+      # the credentials. backup.sh and restore.sh read these settings: see volumes.sh.
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_PREFIX: ${S3_PREFIX:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_MAX_ORPHANS: ${S3_MAX_ORPHANS:-}
     volumes:
       - storage-data:/data
     depends_on:

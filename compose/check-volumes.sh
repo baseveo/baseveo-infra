@@ -94,8 +94,53 @@ reject_model 'services: {storage: {volumes: ["other:/data/subdir"]}}
 volumes: {other: {}}'
 reject_model 'volumes: {storage-data: {external: true}}'
 reject_model 'volumes: {storage-data: {driver_opts: {type: nfs}}}'
+# Any object store setting that Storage does not read must fail closed.
 reject_model 'services: {storage: {environment: {STORAGE_BACKEND: s3}}}'
-# Remote object storage settings are not implemented yet, so any of them must fail closed.
+reject_model 'services: {storage: {environment: {STORAGE_BACKEND: gcs, S3_BUCKET: files}}}'
+reject_model 'services: {storage: {environment: {STORAGE_BACKEND: s3, S3_BUCKET: files, S3_ENDPOINT: "https://key:secret@example.com"}}}'
+reject_model 'services: {storage: {environment: {S3_SESSION_TOKEN: test}}}'
 reject_model 'services: {storage: {environment: {STORAGE_S3_BUCKET: files}}}'
 reject_model 'services: {storage: {environment: {AWS_ACCESS_KEY_ID: test}}}'
 reject_model 'services: {storage: {environment: {R2_ACCOUNT_ID: test}}}'
+
+# The same settings from compose/.env, as on a server.
+check_store_settings() {
+  resolve_volumes
+  if [[ "$storage_mode|$bucket|$orphans" != "$1" ]]; then
+    echo "Expected $1, resolved $storage_mode|$bucket|$orphans" >&2
+    exit 1
+  fi
+}
+export COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml
+check_store_settings 'disk|-|-'
+echo 'STORAGE_BACKEND=disk' >> .env
+check_store_settings 'disk|-|-'
+printf '%s\n' STORAGE_BACKEND=s3 S3_REGION=eu-west-3 S3_BUCKET=files S3_ACCESS_KEY_ID=fixture-key-id S3_SECRET_ACCESS_KEY=fixture-key >> .env
+check_store_settings 's3|s3://files/ at AWS eu-west-3|-'
+printf '%s\n' S3_REGION=auto S3_PREFIX=baseveo/ S3_ENDPOINT=https://account.r2.cloudflarestorage.com S3_MAX_ORPHANS=0 >> .env
+check_store_settings 's3|s3://files/baseveo/ at https://account.r2.cloudflarestorage.com|0'
+echo 'S3_MAX_ORPHANS=10' >> .env
+check_store_settings 's3|s3://files/baseveo/ at https://account.r2.cloudflarestorage.com|-'
+docker compose config --format json | jq -e '
+  [.services | to_entries[] | select(.value.environment // {} | any(.[]; tostring | contains("fixture-key"))) | .key] == ["storage"]' >/dev/null ||
+  { echo "The bucket credentials do not reach storage alone" >&2; exit 1; }
+
+# A backup of the other kind stops before Docker, and so does one that could delete newer files.
+unset race
+refuse() {
+  if ./restore.sh --check "$1" >log 2>&1 || ! grep -Fq "$2" log; then
+    echo "Expected a refusal with: $2" >&2
+    exit 1
+  fi
+}
+refuse archive 'mismatched Storage mode'
+mkdir remote
+(cd remote && echo dump > database.dump && echo 's3://files/baseveo/ at https://account.r2.cloudflarestorage.com' > storage.s3 && sha256sum database.dump storage.s3 > SHA256SUMS)
+refuse remote 'set S3_MAX_ORPHANS=0'
+echo 'S3_MAX_ORPHANS=0' >> .env
+refuse remote 'engine unavailable'
+touch remote/storage.tar
+refuse remote 'mismatched Storage mode'
+rm remote/storage.tar
+echo 'STORAGE_BACKEND=' >> .env
+refuse remote 'mismatched Storage mode'
