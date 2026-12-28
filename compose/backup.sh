@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Backs up a running Baseveo Compose stack into one folder: the database (pg_dump, custom
-# format) and the storage files, taken together so that they match.
+# format) and the storage files, taken together so that they match. When the files are in an S3
+# bucket, they stay there: the folder only names the bucket.
 #
 #   compose/backup.sh [folder]     default: backups/<UTC date and time>
 #
 # The storage service is stopped while the backup runs, so that no file is added or removed
-# between the database dump and the copy of the files; the other services keep running. The
+# between the database dump and the copy of the files; the other services keep running. With a
+# bucket it keeps running too: nothing is copied. The
 # folder holds the users' data, including password hashes: keep it as private as compose/.env,
 # which it does not contain. compose/restore.sh puts it back. Guide:
 # https://baseveo.com/docs/self-hosting/backup/
@@ -105,7 +107,7 @@ if [[ $storage_volume == - ]]; then
     echo "backup: Storage metadata exists; enable Storage before backing up" >&2
     exit 1
   fi
-else
+elif [[ $storage_mode == disk ]]; then
   storage=$("${compose[@]}" ps --quiet --status running storage)
   if [[ -n $storage ]]; then
     resume=true
@@ -124,6 +126,9 @@ echo "backup: database"
 if [[ $storage_volume == - ]]; then
   echo 'Storage disabled' >"$target/storage.disabled"
   payload=storage.disabled
+elif [[ $storage_mode == s3 ]]; then
+  echo "$bucket" >"$target/storage.s3"
+  payload=storage.s3
 else
   # Reuse the verified container mount. A named -v could recreate a vanished volume.
   echo "backup: storage files"
@@ -142,3 +147,6 @@ fi
 # Publish the completion marker atomically, only after both operations succeeded.
 (cd -- "$target" && sha256sum database.dump "$payload" >.checksums && mv .checksums SHA256SUMS)
 echo "backup: done in $target"
+if [[ $storage_mode == s3 ]]; then
+  echo "backup: the files are not in it, they stay in $bucket"
+fi

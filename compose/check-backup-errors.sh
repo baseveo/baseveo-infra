@@ -29,7 +29,9 @@ case "$1 $2" in
   'volume inspect') echo '[{"Driver":"local","Labels":{"com.docker.compose.project":"baseveo"}},{"Driver":"local","Labels":{"com.docker.compose.project":"baseveo"}}]' ;;
   'inspect --format') echo "exited:${STOP_CODE:-0}" ;;
   'inspect --type')
-    if [[ ${!#} == postgres ]]; then
+    if [[ $* == *Config.Env* ]]; then
+      echo "[\"STORAGE_BACKEND=${CONTAINER_BACKEND:-}\",\"S3_BUCKET=files\"]"
+    elif [[ ${!#} == postgres ]]; then
       echo '[{"Destination":"/var/lib/postgresql","Type":"volume","Name":"baseveo_postgres-data","RW":true}]'
     else
       echo '[{"Destination":"/data","Type":"volume","Name":"baseveo_storage-data","RW":true}]'
@@ -68,5 +70,12 @@ fi
 if STOP_CODE=137 ./backup.sh killed >log 2>&1 || [[ -e killed/database.dump ]] ||
   ! grep -q 'clean shutdown' log || ! grep -q 'restart fault' log; then
   echo "An unclean stop reached the dump or skipped recovery" >&2
+  exit 1
+fi
+# A container that still has its former store: the copy would hold other files, or none.
+rm stopped
+if CONTAINER_BACKEND=s3 ./backup.sh former >log 2>&1 || [[ -e stopped || -e former ]] ||
+  ! grep -q 'does not keep its files where the configuration says' log; then
+  echo "A backup trusted a configuration that is not applied" >&2
   exit 1
 fi

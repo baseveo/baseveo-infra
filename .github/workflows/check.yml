@@ -207,6 +207,8 @@ jobs:
           done
       - name: Start, break and change the four profiles
         run: python3 baseveo-infra/compose/check-profiles.py
+      - name: Install, back up and restore with the files in an S3 bucket
+        run: python3 -u baseveo-infra/compose/check-s3.py
 
   backup:
     runs-on: ubuntu-latest

@@ -8,7 +8,9 @@
 # MFA key in use when the backup was taken, including keys rotated out since (see the guide):
 # without one, auth refuses to start and names it. Postgres creates its users from compose/.env, then
 # the dump brings back every schema, row and privilege. The script never deletes a volume: it
-# stops if one exists. Guide: https://baseveo.com/docs/self-hosting/backup/
+# stops if one exists. When the files are in an S3 bucket, it leaves them there, and asks for
+# S3_MAX_ORPHANS=0: files newer than the backup would otherwise pass for orphans. Guide:
+# https://baseveo.com/docs/self-hosting/backup/
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -28,17 +30,19 @@ exec 9<"$here"
 flock -n 9 || { echo "restore: another operation is in progress" >&2; exit 1; }
 resolve_volumes
 # Recompute the exact manifest. A truncated list can pass sha256sum --check.
-payload=storage.tar
-other=storage.disabled
-if [[ $storage_volume == - ]]; then
-  payload=storage.disabled
-  other=storage.tar
-fi
+declare -A payloads=([disk]=storage.tar [s3]=storage.s3 [disabled]=storage.disabled)
+payload=${payloads[$storage_mode]}
+unset "payloads[$storage_mode]"
 if ! (cd -- "$source" &&
-      [[ ! -e $other && -s database.dump && -s $payload && -f SHA256SUMS &&
+      for other in "${payloads[@]}"; do [[ ! -e $other ]] || exit 1; done &&
+      [[ -s database.dump && -s $payload && -f SHA256SUMS &&
          -f database.dump && -f $payload && ! -L database.dump && ! -L $payload && ! -L SHA256SUMS ]] &&
       sha256sum database.dump "$payload" | cmp -s - SHA256SUMS); then
-  echo "restore: invalid backup or mismatched Storage profile; check both payloads and SHA256SUMS" >&2
+  echo "restore: invalid backup or mismatched Storage mode; check both payloads and SHA256SUMS" >&2
+  exit 1
+fi
+if [[ $storage_mode == s3 && $orphans != 0 ]]; then
+  echo "restore: set S3_MAX_ORPHANS=0 in compose/.env first, or Storage may delete the files sent to the bucket since this backup" >&2
   exit 1
 fi
 containers=$("${compose[@]}" ps --all --quiet)
@@ -47,6 +51,12 @@ if [[ -n $containers ]]; then
   exit 1
 fi
 printf 'Project: %s\nPostgres: %s\nStorage: %s\n' "$project" "$postgres_volume" "$storage_volume"
+if [[ $storage_mode == s3 ]]; then
+  echo "Bucket: $bucket"
+  if [[ $(<"$source/storage.s3") != "$bucket" ]]; then
+    echo "restore: this backup names another bucket, $(<"$source/storage.s3"): its files must already be copied, with the object baseveo-database" >&2
+  fi
+fi
 check_volumes restore
 if [[ $check_only == true ]]; then
   exit 0
@@ -93,7 +103,7 @@ trap stop_postgres EXIT
 # leaves them unprotected: the users script hands them over and keeps the guard, as on upgrade.
 "${compose[@]}" exec -T postgres bash /docker-entrypoint-initdb.d/10-baseveo-users.sh
 
-if [[ $storage_volume != - ]]; then
+if [[ $storage_mode == disk ]]; then
   echo "restore: storage files"
   docker run --rm --interactive --volumes-from "$storage_container" "$image" \
     tar --extract --file - --directory /data --same-owner <"$source/storage.tar"
@@ -102,3 +112,6 @@ fi
 trap - EXIT
 stop_postgres
 echo "restore: done; start the stack as usual (docker compose ... up -d)"
+if [[ $storage_mode == s3 ]]; then
+  echo "restore: Storage logs how many files of the bucket this backup does not know; keep S3_MAX_ORPHANS=0 until you have saved those you need"
+fi
