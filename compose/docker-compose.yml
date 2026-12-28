@@ -102,6 +102,7 @@ services:
       BASEVEO_PROFILE: ${COMPOSE_PROFILES}
       # Raise it with QUERY_TIMEOUT, which must stay shorter. Empty: the gateway's default.
       UPSTREAM_TIMEOUT: ${UPSTREAM_TIMEOUT:-}
+      STORAGE_UPSTREAM_TIMEOUT: ${STORAGE_UPSTREAM_TIMEOUT:-}
       # Public keys only: the gateway verifies access tokens and cannot sign them.
       JWT_PUBLIC_KEYS: ${JWT_PUBLIC_KEYS:?set JWT_PUBLIC_KEYS in compose/.env}
       ANON_KEY: ${ANON_KEY:?set ANON_KEY in compose/.env}
