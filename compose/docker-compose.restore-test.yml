@@ -3,5 +3,6 @@
 services:
   storage:
     build: !reset null
+    # Only runs bash: its version does not have to follow postgres/Dockerfile.
     image: postgres:18
     entrypoint: ["bash", "-c", "trap 'exit 0' TERM; sleep infinity & wait"]

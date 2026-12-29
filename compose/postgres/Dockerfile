@@ -2,7 +2,9 @@
 # packages, already an apt source of the official image; pgcrypto, uuid-ossp and
 # pg_stat_statements come with Postgres. None is enabled: a project runs CREATE EXTENSION for
 # the ones it needs. postgis and pg_net come after v1 (issue #7).
-FROM postgres:18
+# The minor version is named, so that a server that already has an older image gets the fixes
+# with `up --build`. Dependabot proposes the next ones.
+FROM postgres:18.7
 
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \

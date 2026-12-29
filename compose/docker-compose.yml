@@ -27,7 +27,7 @@ x-readiness: &readiness
 services:
   postgres:
     logging: *logging
-    # postgres:18 with pgvector and pg_cron; see postgres/Dockerfile.
+    # Postgres 18 with pgvector and pg_cron; see postgres/Dockerfile.
     build: ./postgres
     stop_grace_period: 1m
     environment: &database-users
