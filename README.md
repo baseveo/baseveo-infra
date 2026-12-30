@@ -134,11 +134,12 @@ The second command gives the reason, the third one tells whether the database us
 
 ## Run the released images on a server
 
-From an Infra checkout at the exact release tag, with `compose/.env` set as in the production guide, use the same Compose files for install, upgrades, backup and restore. Run these exports again in each shell. Example for Linux with Git and Docker Compose 2.24.4 or newer:
+From an Infra checkout at the exact release tag, with `compose/.env` set as in the production guide, use the same Compose files for install, upgrades, backup and restore. `BASEVEO_VERSION` in `compose/.env` selects the images: set it to the tag you checked out, and do not export it, since an exported value wins over the file. Do not read it from the commit: two versions share one when nothing changed here between them, as v0.16.0 and v0.17.0 do. Export `COMPOSE_FILE` again in each shell. Example for Linux with Git and Docker Compose 2.24.4 or newer:
 
 ```bash
-BASEVEO_VERSION=$(git describe --tags --exact-match --match 'v[0-9]*' HEAD) || exit 1
-export BASEVEO_VERSION
+version=v0.17.0 # the tag you checked out
+sed -i '/^BASEVEO_VERSION=/d' compose/.env
+echo "BASEVEO_VERSION=$version" >> compose/.env
 export COMPOSE_FILE=compose/docker-compose.yml:compose/docker-compose.production.yml:compose/docker-compose.release.yml
 docker compose config --quiet
 docker compose pull --ignore-buildable
