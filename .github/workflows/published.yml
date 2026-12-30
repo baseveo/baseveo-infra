@@ -1,0 +1,41 @@
+# Rehearses a server on published images: installs the previous version, upgrades it to the new one and
+# restores its backup. Runs once the version is tagged here, when its images are published and before
+# the CLI is. It builds nothing from the sources, and publishes nothing.
+name: published
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  pull_request:
+    paths: [compose/check-published.sh, .github/workflows/published.yml]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to upgrade to, v included (the latest by default)
+        type: string
+      previous:
+        description: Version to upgrade from, v included (the final version before it by default)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # The whole history and its tags: the script installs the files of two versions.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install, upgrade and restore
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
+          PREVIOUS: ${{ inputs.previous }}
+        run: bash compose/check-published.sh "$VERSION" "$PREVIOUS"
