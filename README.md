@@ -404,6 +404,14 @@ env -i HOME="$HOME" PATH="$PATH" bash compose/check-upgrade.sh baseveo-postgres:
 
 This runs the previous release with its own services and CLI, applies a project migration with policies on `storage.objects` and `realtime.messages`, backs it up, then upgrades it in place as described above. It checks the owners and the guard, the files, rows, saved scripts, account and second factor, that the previous CLI changes no internal object (up to v0.10, it is refused), that the current CLI refuses a superuser and `baseveo_platform` and applies as `baseveo_api` without changing internal objects, and restores both backups on fresh installs.
 
+To rehearse a server on the published images instead, with ports 80 and 443 free:
+
+```bash
+bash compose/check-published.sh
+```
+
+It installs the previous version, adds an account, a row and a file, backs them up, upgrades to the latest version, then restores the backup on an empty server. It checks the version of each service, Studio's password, the data and that rows stay private. `bash compose/check-published.sh v0.17.0 v0.15.0` chooses the versions. The `published` workflow runs it when a version is tagged here, and by hand from the Actions tab.
+
 ## Checking the configuration
 
 ```bash
