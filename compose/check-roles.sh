@@ -194,6 +194,17 @@ CREATE FUNCTION public.call_on_change() RETURNS trigger LANGUAGE plpgsql AS $$ B
 CREATE TRIGGER baseveo_call_hello AFTER INSERT ON storage.objects FOR EACH ROW EXECUTE FUNCTION public.call_on_change();
 SQL
   sql baseveo_api <<< 'DROP FUNCTION IF EXISTS public.call_on_change()'
+  # call_on_change converts the project's rows to json with the rights of baseveo_functions.
+  local target
+  for target in json jsonb; do
+    refused baseveo_api 'cannot create the cast (public.color AS' <<SQL
+BEGIN;
+CREATE TYPE public.color AS ENUM ('red');
+CREATE FUNCTION public.color_to_json(public.color) RETURNS $target LANGUAGE sql AS 'SELECT NULL::$target';
+CREATE CAST (public.color AS $target) WITH FUNCTION public.color_to_json;
+COMMIT;
+SQL
+  done
   after=$(internal_state)
   [[ $before == "$after" ]] || fail "internal objects changed: $(diff <(echo "$before") <(echo "$after"))"
 
@@ -214,6 +225,12 @@ ALTER PUBLICATION baseveo_realtime DROP TABLE public.notes;
 DROP POLICY own_files ON storage.objects;
 DROP POLICY topics ON realtime.messages;
 DROP TABLE public.notes;
+CREATE TYPE public.color AS ENUM ('red');
+CREATE FUNCTION public.color_to_number(public.color) RETURNS int LANGUAGE sql AS 'SELECT 1';
+CREATE CAST (public.color AS int) WITH FUNCTION public.color_to_number;
+DROP TYPE public.color CASCADE;
+CREATE EXTENSION hstore; -- It has a cast to json of its own.
+DROP EXTENSION hstore;
 SQL
   # A service upgrade changes its own tables, including the ones handed to the database owner.
   allowed baseveo_platform <<'SQL'
