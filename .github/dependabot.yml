@@ -35,6 +35,32 @@ updates:
         update-types: [minor, patch]
     commit-message:
       prefix: "chore(deps)"
+  # our own Caddy: its base images, then Caddy itself. Its dependencies follow Caddy, unless one has a
+  # vulnerability: then raise it in go.mod.
+  - package-ecosystem: docker
+    directory: /compose/caddy/image
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      caddy-image-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(deps)"
+  - package-ecosystem: gomod
+    directory: /compose/caddy/image
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      caddy-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(deps)"
   # actions and reusable workflows, pinned by SHA
   - package-ecosystem: github-actions
     directory: /

@@ -2,7 +2,7 @@
 # Checks the production Caddyfile with fixture values: the API's host name sends only the public
 # API to the gateway, never /meta/v1 nor Studio, and Studio has a host name of its own, behind
 # the dashboard password, in the full profile only. Needs Docker, for Caddy's own reading of the
-# file.
+# file. An argument names another image to check than the pinned one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 files=$(cat compose/caddy/Caddyfile compose/caddy/studio/*.caddy | sha256sum | cut -c1-12)
@@ -12,7 +12,7 @@ grep -Fqx "      com.baseveo.caddy-files: $files" compose/docker-compose.product
   exit 1
 }
 # The version that servers run.
-image=$(sed -n 's/^    image: \(caddy:.*@sha256:.*\)$/\1/p' compose/docker-compose.production.yml)
+image=${1:-$(sed -n 's/^    image: \(caddy:.*@sha256:.*\)$/\1/p' compose/docker-compose.production.yml)}
 [[ -n $image ]] || { echo "Pin the Caddy image by digest in compose/docker-compose.production.yml" >&2; exit 1; }
 # The routes of a profile; the other arguments are more settings of the container.
 adapt() {

@@ -130,6 +130,17 @@ jobs:
       - run: bash compose/check-release.sh
       - run: bash compose/check-caddy.sh
 
+  # The image of compose/caddy/image, against the one that servers run. release-caddy.yml publishes it.
+  caddy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag caddy-to-check compose/caddy/image
+      - run: bash compose/check-caddy-image.sh caddy-to-check
+
   postgres:
     runs-on: ubuntu-latest
     timeout-minutes: 10
