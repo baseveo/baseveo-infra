@@ -388,6 +388,17 @@ BEGIN
                      AND called.proowner = 'baseveo_functions'::regrole) THEN
             CONTINUE;
         END IF;
+        -- to_jsonb runs the cast of a type to json, and call_on_change uses it on the project's rows
+        -- with the rights of baseveo_functions. The casts of extensions belong to the superuser.
+        IF EXISTS (SELECT FROM pg_cast AS conversion
+                   JOIN pg_proc AS code ON code.oid = conversion.castfunc
+                   JOIN pg_roles AS owner ON owner.oid = code.proowner
+                   WHERE item.classid = 'pg_cast'::regclass AND conversion.oid = item.objid
+                     AND conversion.casttarget IN ('json'::regtype, 'jsonb'::regtype) AND NOT owner.rolsuper) THEN
+            RAISE EXCEPTION 'cannot create the cast %', item.object_identity
+                USING ERRCODE = 'insufficient_privilege',
+                      HINT = 'Baseveo services convert rows to json, and would run it with their own rights. Call a function instead.';
+        END IF;
         -- A rename leaves no publication named baseveo_realtime behind.
         IF item.command_tag NOT IN ('CREATE POLICY', 'ALTER POLICY', 'GRANT', 'REVOKE', 'COMMENT')
            AND (item.table_schema = ANY (internal)
