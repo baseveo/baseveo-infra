@@ -14,7 +14,8 @@ Every fault is outside the services and the packages: containers stopped or paus
 killed.
 
 With a command, it runs that instead, with URL, ANON_KEY, SERVICE_ROLE_KEY, APPLICATION_KEY and
-POSTGRES_CONTAINER in its environment: the load test of baseveo-gateway.
+POSTGRES_CONTAINER in its environment: the load test of baseveo-gateway. DIRECT_URL is the address of
+the gateway's container, which only Linux reaches: the proxy of Docker behind URL stops under load.
 """
 import base64
 from concurrent.futures import ThreadPoolExecutor
@@ -492,7 +493,9 @@ try:
     if not command:
         check_applications()
     else:
-        subprocess.run(command, check=True, env=clean | {
+        address = subprocess.run(["docker", "inspect", "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}",
+                                  compose("ps", "--quiet", "gateway")], check=True, text=True, capture_output=True).stdout.strip()
+        subprocess.run(command, check=True, env=clean | {"DIRECT_URL": f"http://{address}:8000",
             "URL": f"http://127.0.0.1:{port}", "ANON_KEY": settings["ANON_KEY"], "SERVICE_ROLE_KEY": settings["SERVICE_ROLE_KEY"],
             "APPLICATION_KEY": applications["web"], "POSTGRES_CONTAINER": compose("ps", "--quiet", "postgres")})
 except BaseException:
