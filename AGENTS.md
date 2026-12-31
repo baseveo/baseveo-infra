@@ -5,6 +5,7 @@ Baseveo deployment configuration. No application code here.
 ## Commands
 
 - `python3 compose/check-functions.py`: edge functions with the real services of the sibling checkouts, on a host that can isolate them (local Docker only, about a minute once the images are built); `bash compose/check-functions-config.sh` starts nothing
+- `python3 compose/check-ssr.py`: the applications of the four framework guides, two instances each behind a load balancer, with the real services: users kept apart, races, limits in time, outages (local Docker only, about 3 minutes with the published images of `BASEVEO_VERSION`). `.github/workflows/ssr.yml` runs it, then a trial of the load test of `baseveo-gateway`: the sources of `main` every Monday and when the script changes, the published images on each version tag
 - `bash compose/check-ssr-keys.sh`: the application keys reach the gateway only (starts nothing)
 - `docker compose -f compose/docker-compose.yml config --quiet`: validates the configuration (requires `compose/.env`, see `compose/.env.example`)
 - `compose/backup.sh [folder]` and `compose/restore.sh <folder>`: back up and restore the database and storage files of the Compose stack
