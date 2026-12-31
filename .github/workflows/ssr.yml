@@ -1,0 +1,82 @@
+# Server-rendered sessions: applications of the four framework guides, two instances each, against the
+# real services, with outages. The published images on a version tag, the sources otherwise. The
+# guides follow the latest versions of the frameworks, hence the weekly run. Nothing is published.
+name: ssr
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  pull_request:
+    paths: [compose/check-ssr.py, .github/workflows/ssr.yml]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version to test, v included (the sources of main by default)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  applications:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BASEVEO_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: baseveo-infra
+          persist-credentials: false
+      - name: Fetch the services and the guides, and record their revisions
+        env:
+          # The repositories are public: the token only raises the API's rate limit.
+          GH_TOKEN: ${{ github.token }}
+          # A change that needs several repositories has the same branch in each: its own services,
+          # and main for the others.
+          BRANCH: ${{ github.head_ref || 'main' }}
+        run: |
+          set -euo pipefail
+          for name in gateway auth rest realtime storage meta studio site; do
+            repo=Baseveo/baseveo-$name
+            sha=$(gh api "repos/$repo/commits/heads%2F${BRANCH//\//%2F}" --jq .sha 2>/dev/null) ||
+              sha=$(gh api "repos/$repo/commits/main" --jq .sha)
+            mkdir "baseveo-$name"
+            gh api "repos/$repo/tarball/$sha" | tar -xz --strip-components=1 -C "baseveo-$name"
+            echo "- [$repo@$sha](https://github.com/$repo/commit/$sha)" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: baseveo-gateway/go.mod
+          cache: false
+      - run: pnpm install --frozen-lockfile
+        working-directory: baseveo-site
+      - name: Four frameworks, two instances each
+        env:
+          CHROMIUM: /usr/bin/google-chrome
+        run: python3 -u baseveo-infra/compose/check-ssr.py
+      # On this machine it judges no time: only what a check reads and writes, and what a session
+      # can do after its sign-out.
+      - name: Try the load test
+        run: |
+          python3 -u baseveo-infra/compose/check-ssr.py sh -c 'cd baseveo-gateway && go run ./tests/load -trial \
+            -stored 100000 -rate 300 -duration 30s -rounds 5 -report "$RUNNER_TEMP/load.json" \
+            -sql "docker exec -i $POSTGRES_CONTAINER psql -U baseveo -d baseveo"'
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: load
+          path: ${{ runner.temp }}/load.json
+          if-no-files-found: ignore
