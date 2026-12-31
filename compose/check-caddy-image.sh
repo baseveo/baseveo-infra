@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 image=${1:?name the image to check}
-pinned=$(sed -n 's/^    image: \(.*caddy:.*@sha256:.*\)$/\1/p' compose/docker-compose.production.yml)
+pinned=$(sed -n 's|^    image: \(ghcr.io/baseveo/baseveo-caddy:.*@sha256:.*\)$|\1|p' compose/docker-compose.production.yml)
 [[ -n $pinned ]] || { echo "No Caddy image pinned in compose/docker-compose.production.yml" >&2; exit 1; }
 name=baseveo-caddy-check-$$
 files=$(mktemp -d)

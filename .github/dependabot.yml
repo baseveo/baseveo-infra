@@ -19,24 +19,9 @@ updates:
         update-types: [minor, patch]
     commit-message:
       prefix: "chore(deps)"
-  # Caddy, in docker-compose.production.yml. The other images of the Compose files are Baseveo's own,
-  # or Postgres in a test.
-  - package-ecosystem: docker-compose
-    directory: /compose
-    schedule:
-      interval: weekly
-      day: monday
-    cooldown:
-      default-days: 7
-    allow:
-      - dependency-name: caddy
-    groups:
-      docker-compose-minor-and-patch:
-        update-types: [minor, patch]
-    commit-message:
-      prefix: "chore(deps)"
-  # our own Caddy: its base images, then Caddy itself. Its dependencies follow Caddy, unless one has a
-  # vulnerability: then raise it in go.mod.
+  # our own Caddy: its base images, then Caddy itself. Servers get them once release-caddy.yml has
+  # published an image and its digest is in docker-compose.production.yml. Its dependencies follow
+  # Caddy, unless one has a vulnerability: then raise it in go.mod.
   - package-ecosystem: docker
     directory: /compose/caddy/image
     schedule:

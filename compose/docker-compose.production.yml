@@ -14,8 +14,9 @@ services:
       options:
         max-size: "20m"
         max-file: "5"
-    # Pinned by the digest of its index, for every architecture: what CI tested. Dependabot updates it.
-    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    # Our build of Caddy, from caddy/image, published by release-caddy.yml. Pinned by the digest of its
+    # index, for both architectures. Nothing proposes the next one: put its line here once published.
+    image: ghcr.io/baseveo/baseveo-caddy:v2.11.9-1@sha256:60708235da30df1507206b4106bcb1bb8af06e8ab0c42e37d7714b25cc1348a5
     # A hash of the files in caddy/. A running Caddy does not see that an upgrade replaced them:
     # Compose starts a new one because this value changed. check-caddy.sh gives the new value.
     labels:

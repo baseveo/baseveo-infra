@@ -12,7 +12,7 @@ grep -Fqx "      com.baseveo.caddy-files: $files" compose/docker-compose.product
   exit 1
 }
 # The version that servers run.
-image=${1:-$(sed -n 's/^    image: \(caddy:.*@sha256:.*\)$/\1/p' compose/docker-compose.production.yml)}
+image=${1:-$(sed -n 's|^    image: \(ghcr.io/baseveo/baseveo-caddy:.*@sha256:.*\)$|\1|p' compose/docker-compose.production.yml)}
 [[ -n $image ]] || { echo "Pin the Caddy image by digest in compose/docker-compose.production.yml" >&2; exit 1; }
 # The routes of a profile; the other arguments are more settings of the container.
 adapt() {
