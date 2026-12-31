@@ -19,6 +19,22 @@ updates:
         update-types: [minor, patch]
     commit-message:
       prefix: "chore(deps)"
+  # Caddy, in docker-compose.production.yml. The other images of the Compose files are Baseveo's own,
+  # or Postgres in a test.
+  - package-ecosystem: docker-compose
+    directory: /compose
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-name: caddy
+    groups:
+      docker-compose-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "chore(deps)"
   # actions and reusable workflows, pinned by SHA
   - package-ecosystem: github-actions
     directory: /
