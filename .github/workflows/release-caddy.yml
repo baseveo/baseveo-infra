@@ -1,0 +1,104 @@
+# Publishes the Caddy image of compose/caddy/image, for both architectures. Servers only run it once its
+# digest is in compose/docker-compose.production.yml, through a pull request: nothing here changes one.
+# The commit must have passed its checks on main, and a published version is never replaced.
+#
+#   gh workflow run release-caddy.yml -R Baseveo/baseveo-infra --ref main -f version=v2.11.9-1
+name: release-caddy
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of Caddy in go.mod, a hyphen, then our number for it, from 1 (v2.11.9-1)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-caddy
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the version and the commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ $GITHUB_REF != refs/heads/main ]]; then
+            echo "Run it from main, not $GITHUB_REF" >&2; exit 1
+          fi
+          caddy=$(sed -n 's|^require github.com/caddyserver/caddy/v2 ||p' compose/caddy/image/go.mod)
+          if [[ -z $caddy || ! ${VERSION#"$caddy"} =~ ^-[1-9][0-9]*$ ]]; then
+            echo "$VERSION is not $caddy-<number>" >&2; exit 1
+          fi
+          # The latest run of each check on this very commit must have passed.
+          for check in caddy "security / security"; do
+            conclusion=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
+              --jq ".check_runs[] | select(.name == \"$check\" and .app.slug == \"github-actions\") | [.started_at, .conclusion // \"pending\"] | @tsv" |
+              sort | tail -n 1 | cut -f2)
+            if [[ $conclusion != success ]]; then
+              echo "$check is ${conclusion:-missing} on $GITHUB_SHA" >&2; exit 1
+            fi
+          done
+
+  publish:
+    needs: verify
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Refuse to replace a published version
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if output=$(docker buildx imagetools inspect "ghcr.io/baseveo/baseveo-caddy:$VERSION" 2>&1); then
+            echo "$VERSION is already published" >&2; exit 1
+          elif ! grep -qiE 'not found|manifest unknown|name unknown|403 forbidden' <<< "$output"; then
+            # Any other answer says nothing about the version. The registry answers 403 for a package that
+            # does not exist yet; for one this workflow cannot read, the push below fails too.
+            echo "$output" >&2; exit 1
+          fi
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: compose/caddy/image
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/baseveo/baseveo-caddy:${{ inputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/Baseveo/baseveo-infra
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.licenses=Apache-2.0
+      - name: Give the line to pin
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          echo "\`image: ghcr.io/baseveo/baseveo-caddy:$VERSION@$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
