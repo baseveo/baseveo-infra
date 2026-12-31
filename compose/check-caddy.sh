@@ -11,6 +11,9 @@ grep -Fqx "      com.baseveo.caddy-files: $files" compose/docker-compose.product
     "without it, an upgrade keeps the old Caddy configuration" >&2
   exit 1
 }
+# The version that servers run.
+image=$(sed -n 's/^    image: \(caddy:.*@sha256:.*\)$/\1/p' compose/docker-compose.production.yml)
+[[ -n $image ]] || { echo "Pin the Caddy image by digest in compose/docker-compose.production.yml" >&2; exit 1; }
 # The routes of a profile; the other arguments are more settings of the container.
 adapt() {
   local profile=$1
@@ -18,7 +21,7 @@ adapt() {
   docker run --rm \
     -e BASEVEO_PROFILE="$profile" -e BASEVEO_DOMAIN=api.example.com -e ACME_EMAIL=admin@example.com "$@" \
     -v "$PWD/compose/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/compose/caddy/studio:/etc/caddy/studio:ro" \
-    caddy:2 caddy adapt --config /etc/caddy/Caddyfile 2>/dev/null
+    "$image" caddy adapt --config /etc/caddy/Caddyfile 2>/dev/null
 }
 studio=(-e STUDIO_DOMAIN=studio.example.com -e DASHBOARD_USERNAME=admin -e DASHBOARD_PASSWORD_HASH=fixture
   -e 'DASHBOARD_ALLOWED_IPS=0.0.0.0/0 ::/0')

@@ -14,7 +14,8 @@ services:
       options:
         max-size: "20m"
         max-file: "5"
-    image: caddy:2
+    # Pinned by the digest of its index, for every architecture: what CI tested. Dependabot updates it.
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     # A hash of the files in caddy/. A running Caddy does not see that an upgrade replaced them:
     # Compose starts a new one because this value changed. check-caddy.sh gives the new value.
     labels:
