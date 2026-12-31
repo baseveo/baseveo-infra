@@ -411,12 +411,13 @@ def check_outages(built):
             socket_page = follow(person.credential) if service == "postgres" else None
             # Not with Compose, which would wait for the health of what the service depends on.
             container = compose("ps", "--quiet", service)
-            begun = time.monotonic()
             subprocess.run(["docker", stop, container], check=True, capture_output=True)
+            lost = time.monotonic()
             if socket_page:
                 code = int(socket_page.stdout.readline())
-                seconds = time.monotonic() - begun
-                expect(seconds < 6 and code in (1013, 4001), f"{message}: realtime closed the page after {seconds:.1f}s with {code}")
+                seconds = time.monotonic() - lost
+                expect(seconds <= 5 and code in (1013, 4001), f"{message}: realtime closed the page after {seconds:.1f}s with {code}")
+                step(f"{message}: realtime closed the page after {seconds:.1f}s")
             # 2 seconds for the check, and what a page adds.
             slowest = max(pool.map(lambda one: one.check_outage(person, 2.6), built))
             if service in ("auth", "postgres"):
