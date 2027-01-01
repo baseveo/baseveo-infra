@@ -53,16 +53,17 @@ jobs:
             and ([.services | to_entries[] | select(.key != "auth") | .value.environment // {} |
               has("OAUTH_GOOGLE_CLIENT_ID") or has("OAUTH_GOOGLE_CLIENT_SECRET")] | any | not)
           ' >/dev/null
-      - name: Check that auth and meta get their optional limits, empty by default
+      - name: Check that auth, rest and meta get their optional limits, empty by default
         run: |
           limits() {
             docker compose -f compose/docker-compose.yml --env-file compose/.env.example --env-file compose/ci.env config --format json |
               jq -c '[(.services.auth.environment | .EMAIL_QUEUE_LIMIT, .EMAIL_CONCURRENCY),
+                .services.rest.environment.MAX_CONNECTIONS,
                 (.services.meta.environment | .MAX_CONCURRENT_QUERIES, .QUERY_TIMEOUT, .MAX_RESULT_BYTES)]'
           }
-          test "$(limits)" = '["","","","",""]'
-          export EMAIL_QUEUE_LIMIT=500 EMAIL_CONCURRENCY=2 MAX_CONCURRENT_QUERIES=3 QUERY_TIMEOUT=1m MAX_RESULT_BYTES=1048576
-          test "$(limits)" = '["500","2","3","1m","1048576"]'
+          test "$(limits)" = '["","","","","",""]'
+          export EMAIL_QUEUE_LIMIT=500 EMAIL_CONCURRENCY=2 REST_MAX_CONNECTIONS=32 MAX_CONCURRENT_QUERIES=3 QUERY_TIMEOUT=1m MAX_RESULT_BYTES=1048576
+          test "$(limits)" = '["500","2","32","3","1m","1048576"]'
       - name: Check that only auth gets the MFA keys, and that a keyring file stays out of the configuration
         run: bash compose/check-mfa-keys.sh
       - name: Check that only the gateway gets the application keys
