@@ -210,6 +210,8 @@ services:
       # migrations. Both users are created by initdb/10-baseveo-users.sh.
       DATABASE_URL: postgres://baseveo_authenticator:${AUTHENTICATOR_DB_PASSWORD}@postgres:5432/baseveo?sslmode=disable
       OWNER_DATABASE_URL: postgres://baseveo_platform:${PLATFORM_DB_PASSWORD}@postgres:5432/baseveo?sslmode=disable
+      # Empty: rest's default, 16 or the number of CPUs above 16.
+      MAX_CONNECTIONS: ${REST_MAX_CONNECTIONS:-}
     depends_on:
       database-users:
         condition: service_completed_successfully
