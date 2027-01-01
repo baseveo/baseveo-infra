@@ -139,7 +139,8 @@ request("/storage/v1/bucket", {"id": "backup"}, status=201, admin=True)
 request(object_path, b"control", status=201, admin=True)
 start(source)
 session = request("/auth/v1/signup", credentials, status=201)
-factor = request("/auth/v1/factors", {"factor_type": "totp", "issuer": "Recovery"}, token=session["access_token"])
+factor = request("/auth/v1/factors", {"factor_type": "totp", "issuer": "Recovery",
+                                      "current_password": credentials["password"]}, token=session["access_token"])
 counter = int(time.time()) // 30
 token = second_factor(session, factor, counter)
 sql("CREATE POLICY own_files ON storage.objects FOR ALL TO authenticated USING (owner = baseveo.user_id())")

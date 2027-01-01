@@ -132,6 +132,18 @@ def second_factor(session, factor):
     return verified["access_token"]
 
 
+def enrol(session):
+    """Sends the password only if asked: v0.19 and older need no proof, and refuse the field."""
+    body = {"factor_type": "totp", "issuer": "Upgrade"}
+    try:
+        return request("/auth/v1/factors", body, token=session["access_token"])
+    except RuntimeError as refusal:
+        if "received 401" not in str(refusal):
+            raise
+    return request("/auth/v1/factors", {**body, "current_password": credentials["password"]},
+                   token=session["access_token"])
+
+
 def internal_state(version, project):
     """Definitions, owners and privileges of the internal objects, without the project's policies."""
     return sql(version, project, """
@@ -228,7 +240,7 @@ ALTER PUBLICATION baseveo_realtime ADD TABLE public.notes;
 """)
 push("previous", database_url("previous", existing, "baseveo_api", settings["API_DB_PASSWORD"]))
 session = request("/auth/v1/signup", credentials, status=201)
-factor = request("/auth/v1/factors", {"factor_type": "totp", "issuer": "Upgrade"}, token=session["access_token"])
+factor = enrol(session)
 token = second_factor(session, factor)
 request("/storage/v1/bucket", {"id": "files"}, status=201, admin=True)
 contents = secrets.token_bytes(256 * 1024)
